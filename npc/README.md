@@ -22,6 +22,13 @@ make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin AR
 make diff-test IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin
 ```
 
+DiffTest 会将 NPC 从 UART 状态寄存器 `0x10000004` 读到的数值传入参考模型，
+由参考模型执行对应的 `lw` 或 `lbu`。运行 UART 状态同步测试：
+
+```sh
+make check-uart
+```
+
 设置 `AM_HOME` 和 `NPC_HOME` 后，也可以在 cpu-tests 目录编译并运行：
 
 ```sh

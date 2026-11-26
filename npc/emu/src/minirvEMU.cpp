@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,6 +15,21 @@ uint32_t PC = 0;                            // byte address
 std::vector<uint32_t> GPR(GPR_SIZE, 0x00);  // x0 is always 0
 std::vector<uint8_t> RAM(RAM_SIZE, 0x00);   // byte addressable, little endian
 uint32_t RAM_BASE = 0;
+static std::optional<uint32_t> uart_status;
+
+void ref_set_uart_status(uint32_t value) {
+    if (uart_status.has_value())
+        throw std::logic_error("UART status has not been consumed");
+    uart_status = value;
+}
+
+static uint32_t read_uart_status() {
+    if (!uart_status.has_value())
+        throw std::runtime_error("UART status has not been synchronized");
+    const uint32_t value = *uart_status;
+    uart_status.reset();
+    return value;
+}
 
 void ref_configure_ram(uint32_t base, uint32_t size) {
     if (size == 0 || static_cast<uint64_t>(base) + size > (uint64_t{1} << 32))
@@ -167,7 +183,7 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
-            uint32_t value = fetch_word(addr);
+            uint32_t value = addr == 0x10000004 ? read_uart_status() : fetch_word(addr);
             if (rd != 0)
                 GPR[rd] = value;
             PC = PC + 4;
@@ -179,7 +195,7 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
-            uint32_t value = RAM[ram_offset(addr, 1)];
+            uint32_t value = addr == 0x10000004 ? (read_uart_status() & 0xffu) : RAM[ram_offset(addr, 1)];
             if (rd != 0)
                 GPR[rd] = value;
             PC = PC + 4;
@@ -219,6 +235,7 @@ uint8_t ref_inst_cycle () {
 void ref_init () {
     PC = 0;
     GPR.assign(GPR_SIZE, 0);
+    uart_status.reset();
 }
 
 void ref_set_pc (uint32_t pc) { PC = pc; }

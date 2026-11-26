@@ -4,10 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 
-// Reference model for RV32I (currently addi / jalr).
-//
-// There is a single unified RAM: instructions and data share the same
-// byte-addressed memory. PC is a byte address and starts at 0 after ref_init().
 
 // Reset PC to 0 and clear the general-purpose registers.
 void ref_init ();
@@ -33,5 +29,7 @@ uint32_t       ref_ram_size ();
 // difftest / debug interface.
 uint32_t *ref_get_regs ();
 uint32_t  ref_get_pc ();
+
+void ref_set_uart_status(uint32_t value);
 
 #endif // MINIRV_EMU_H

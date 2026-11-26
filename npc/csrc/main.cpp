@@ -55,6 +55,18 @@ static bool difftest_step(uint32_t pc, uint32_t inst) {
     const uint32_t store_addr = (ref_get_regs()[(inst >> 15) & 31] +
         static_cast<uint32_t>((static_cast<int32_t>(inst) >> 25) * 32 + ((inst >> 7) & 31))) & ~3u;
     const bool store_ram = store && store_addr != 0x10000000;
+    const uint32_t funct3 = (inst >> 12) & 7u;
+    if ((inst & 0x7f) == 0x03 && (funct3 == 2 || funct3 == 4)) {
+        const uint32_t load_addr = ref_get_regs()[(inst >> 15) & 31] +
+            static_cast<uint32_t>(static_cast<int32_t>(inst) >> 20);
+        if (load_addr == 0x10000004) {
+            if (!uart_status_read) {
+                std::fprintf(stderr, "difftest pc=0x%08x: missing NPC UART status read\n", pc);
+                return false;
+            }
+            ref_set_uart_status(uart_status_value);
+        }
+    }
     const bool ref_ebreak = ref_inst_cycle() != 0;
     bool match = true;
     if (ref_ebreak != hit_ebreak || ref_get_pc() != top->pc) {
@@ -122,6 +134,7 @@ int main(int argc, char *argv[]) {
         }
         const uint32_t pc = top->pc;
         pmem_written = false;
+        uart_status_read = false;
         top->clk = 0;
         top->inst = pmem_read(top->pc);
         top->eval();
