@@ -2,7 +2,7 @@ package pkg;
     parameter int XLEN       = 32;
     parameter int REG_NUM    = 32;
     parameter int REG_ADDR_W = $clog2(REG_NUM);
-    parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000;
+    parameter logic [XLEN-1:0] RESET_PC = 32'h8000_0000;
 
     typedef enum logic [3:0] { ALU_NONE, ALU_ADD } alu_op_t;
     typedef enum logic [2:0] { ALU_SRC_NONE, ALU_SRC_RS1, ALU_SRC_RS2, ALU_SRC_IMM, ALU_SRC_PC } alu_src_t;

@@ -10,6 +10,13 @@ VERILATOR_CFLAGS += -MMD --build -cc  \
 BUILD_DIR = ./build
 OBJ_DIR = $(BUILD_DIR)/obj_dir
 BIN = $(BUILD_DIR)/$(TOPNAME)
+ARCH ?=
+IMG_ALL ?=
+TESTS_DIR = $(AM_HOME)/../am-kernels/tests/cpu-tests
+TESTS_BUILD = $(TESTS_DIR)/build
+IMG_SRC =  $(TESTS_DIR)/tests
+IMG ?= $(TESTS_BUILD)/$(IMG_ALL)-$(ARCH).bin
+ARGS ?=
 
 default: $(BIN)
 
@@ -24,6 +31,7 @@ $(SRC_AUTO_BIND): $(NXDC_FILES)
 VSRCS = $(shell find $(abspath ./vsrc) \( -name "*.v" -o -name "*.sv" \) | sort)
 CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -or -name "*.cc" -or -name "*.cpp")
 CSRCS += $(SRC_AUTO_BIND)
+HEADERS = $(wildcard csrc/*.hpp)
 
 # rules for NVBoard
 include $(NVBOARD_HOME)/scripts/nvboard.mk
@@ -32,19 +40,25 @@ include $(NVBOARD_HOME)/scripts/nvboard.mk
 INCFLAGS = $(addprefix -I, $(INC_PATH))
 CXXFLAGS += $(INCFLAGS) -DTOP_NAME="\"V$(TOPNAME)\""
 
-$(BIN): $(VSRCS) $(CSRCS) $(NVBOARD_ARCHIVE)
+$(BIN): $(VSRCS) $(CSRCS) $(HEADERS) $(NVBOARD_ARCHIVE)
 	@rm -rf $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_CFLAGS) \
-		--top-module $(TOPNAME) $^ \
+		--top-module $(TOPNAME) $(VSRCS) $(CSRCS) $(NVBOARD_ARCHIVE) \
 		$(addprefix -CFLAGS , $(CXXFLAGS)) $(addprefix -LDFLAGS , $(LDFLAGS)) \
 		--Mdir $(OBJ_DIR) --exe -o $(abspath $(BIN))
 
-all: default
 
-run: $(BIN)
-	@$^
+img: $(IMG_SRC)
+	$(MAKE) -C $(TESTS_DIR) ARCH=$(ARCH) ALL=$(IMG_ALL)
+
+bin: $(BIN)
+
+run: bin img
+	@$(BIN) $(ARGS) $(IMG)
 
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: default all clean run
+all: default
+
+.PHONY: default all clean run img bin 

@@ -1,4 +1,5 @@
 import "DPI-C" function void ebreak_handler();
+import "DPI-C" function void invalid_instruction_handler(input int pc, input int inst);
 
 module top
     import pkg::*;
@@ -18,6 +19,8 @@ module top
     end
 
     always_ff @(posedge clk) begin : ebreak
+        if (!rst && !dec.valid && !dec.ebreak)
+            invalid_instruction_handler(pc_reg, inst);
         if (!rst && dec.ebreak) begin
             ebreak_handler();
             $finish;

@@ -15,11 +15,13 @@ module pmem
     input logic [XLEN-1:0]  wdata,
     output logic [XLEN-1:0] rdata
 );
-    always_comb begin
-        if (ren)
-            rdata = pmem_read(raddr);
-        else
-            rdata = '0;
+    always_latch begin
+        if (!clk) begin
+            if (ren)
+                rdata = pmem_read(raddr);
+            else
+                rdata = '0;
+        end
     end
 
     always_ff @(posedge clk) begin
