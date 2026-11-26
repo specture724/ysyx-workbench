@@ -201,7 +201,8 @@ uint8_t ref_inst_cycle () {
             uint8_t rs2 = (instr >> 20) & 0x1F;
             uint32_t imm = ((static_cast<int32_t>(instr) >> 20) & (~0x1F) ) + ((instr >> 7) & 0x1F);
             uint32_t addr = GPR[rs1] + imm;
-            RAM[ram_offset(addr, 1)] = static_cast<uint8_t>(GPR[rs2]);
+            if (addr != 0x10000000)
+                RAM[ram_offset(addr, 1)] = static_cast<uint8_t>(GPR[rs2]);
             PC = PC + 4;
             break;
         }

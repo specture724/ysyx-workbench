@@ -54,6 +54,7 @@ static bool difftest_step(uint32_t pc, uint32_t inst) {
     const bool store = (inst & 0x7f) == 0x23;
     const uint32_t store_addr = (ref_get_regs()[(inst >> 15) & 31] +
         static_cast<uint32_t>((static_cast<int32_t>(inst) >> 25) * 32 + ((inst >> 7) & 31))) & ~3u;
+    const bool store_ram = store && store_addr != 0x10000000;
     const bool ref_ebreak = ref_inst_cycle() != 0;
     bool match = true;
     if (ref_ebreak != hit_ebreak || ref_get_pc() != top->pc) {
@@ -71,17 +72,17 @@ static bool difftest_step(uint32_t pc, uint32_t inst) {
             match = false;
         }
     }
-    if (store && (!pmem_written || pmem_write_addr != store_addr)) {
+    if (store_ram && (!pmem_written || pmem_write_addr != store_addr)) {
         std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: NPC write=%d address=0x%08x, emu address=0x%08x\n",
                      pc, inst, pmem_written, pmem_write_addr, store_addr);
         match = false;
     }
-    if (!store && pmem_written) {
+    if (!store_ram && pmem_written) {
         std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: unexpected NPC write at 0x%08x\n",
                      pc, inst, pmem_write_addr);
         match = false;
     }
-    if (store) {
+    if (store_ram) {
         const uint32_t offset = store_addr - RESET_PC;
         const uint8_t *memory = ref_get_ram();
         for (uint32_t i = 0; i < 4; ++i) {
@@ -112,7 +113,7 @@ int main(int argc, char *argv[]) {
 
     bool valid = true;
     uint64_t cycle = 0;
-    while (!Verilated::gotFinish() && cycle < args.max_cycles) {
+    while (!Verilated::gotFinish()) {
         if ((top->pc & 3u) != 0) {
             std::fprintf(stderr, "unaligned instruction address: 0x%08x\n",
                          static_cast<unsigned>(top->pc));
@@ -142,8 +143,7 @@ int main(int argc, char *argv[]) {
         std::printf("%s: pc=0x%08x, a0=0x%08x, cycles=%" PRIu64 "\n",
                     status.c_str(), pc, code, cycle);
     } else if (valid) {
-        std::fprintf(stderr, "FAIL: no EBREAK within %" PRIu64
-                     " cycles, pc=0x%08x\n", args.max_cycles, pc);
+        std::fprintf(stderr, "FAIL: simulation ended without EBREAK, pc=0x%08x\n", pc);
     }
 
     top->final();

@@ -9,14 +9,14 @@ NPC 从 `0x80000000` 加载原始 `.bin` 程序，提供 128 MiB 存储器。
 make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin
 ```
 
-使用 `ARGS` 控制指令输出和最大执行周期，默认最多执行 10000000 个周期：
+使用 `ARGS` 启用指令输出：
 
 ```sh
-make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin ARGS="--trace --max-cycles 1000000"
+make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin ARGS="--trace"
 ```
 
 使用 `diff-test` 启用 emu 参考模型，逐条比较 PC、通用寄存器和写入的存储器。
-同样可以通过 `ARGS` 设置指令输出和最大执行周期：
+同样可以通过 `ARGS` 启用指令输出：
 
 ```sh
 make diff-test IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin
@@ -29,4 +29,4 @@ make ARCH=minirv-npc ALL=dummy run
 ```
 
 NPC 当前支持 `add`、`addi`、`lui`、`lw`、`lbu`、`sw`、`sb`、`jalr` 和 `ebreak`。
-遇到不支持的指令、存储器地址越界或者执行周期超限时，模拟器报告错误并返回非零退出状态。
+遇到不支持的指令或者存储器地址越界时，模拟器报告错误并返回非零退出状态。

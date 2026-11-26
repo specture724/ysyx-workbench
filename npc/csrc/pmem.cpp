@@ -35,6 +35,9 @@ void pmem_init(const char *image_path) {
 
 extern "C" int pmem_read(int raddr) {
     const uint32_t addr = static_cast<uint32_t>(raddr);
+    if (addr == 0x10000004) { // UART status
+        return (rand() & 0x7) == 0 ? 1 : 0;
+    }
     const uint32_t index = (addr - RESET_PC) >> 2;
     if (index >= PMEM_WORDS) {
         std::fprintf(stderr, "pmem_read: address 0x%08x out of range\n", addr);
@@ -45,6 +48,10 @@ extern "C" int pmem_read(int raddr) {
 
 extern "C" void pmem_write(int waddr, int wdata, signed char wmask) {
     const uint32_t addr = static_cast<uint32_t>(waddr);
+    if (addr == 0x10000000) { // UART device
+        fputc(wdata & 0xff, stderr);
+        return;
+    }
     const uint32_t index = (addr - RESET_PC) >> 2;
     if (index >= PMEM_WORDS) {
         std::fprintf(stderr, "pmem_write: address 0x%08x out of range\n", addr);

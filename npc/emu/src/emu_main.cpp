@@ -179,7 +179,6 @@ struct Options {
     std::string          bin;
     uint32_t             base       = 0;
     uint64_t             steps      = UINT64_MAX;
-    uint64_t             max_cycles = 1000000;
     bool                 trace      = false;
     uint64_t             trace_from = 1; // 1-based instruction number
     bool                 dump_ram   = false;
@@ -200,8 +199,6 @@ void usage (const char *prog) {
         "  --bin FILE          raw binary to load (required)\n"
         "  --base ADDR         load address and initial pc (default 0)\n"
         "  --steps N           stop after N instructions (default: unlimited)\n"
-        "  --max-cycles N      safety cap; reaching it exits with status 4\n"
-        "                      (default 1000000)\n"
         "  --trace             print every executed instruction\n"
         "  --trace-from N      first instruction to trace, 1-based (default 1)\n"
         "  --break ADDR        stop before the instruction at ADDR (repeatable)\n"
@@ -215,8 +212,7 @@ void usage (const char *prog) {
         "  0  ok (halted, breakpoint hit, or step limit reached)\n"
         "  1  usage or load error\n"
         "  2  trap (illegal instruction or fetch fault)\n"
-        "  3  expectation mismatch\n"
-        "  4  max-cycles reached without halting\n",
+        "  3  expectation mismatch\n",
         prog);
 }
 
@@ -253,12 +249,6 @@ bool parse_args (int argc, char **argv, Options &opt, bool &help,
             if (!take_value(i, argc, argv, a, v, err)) return false;
             if (!parse_u64(v, opt.steps)) {
                 err = "bad --steps value: '" + v + "'";
-                return false;
-            }
-        } else if (a == "--max-cycles") {
-            if (!take_value(i, argc, argv, a, v, err)) return false;
-            if (!parse_u64(v, opt.max_cycles)) {
-                err = "bad --max-cycles value: '" + v + "'";
                 return false;
             }
         } else if (a == "--trace") {
@@ -360,7 +350,6 @@ int main (int argc, char **argv) {
     std::vector<uint32_t> before(kNumRegs);
     uint64_t executed = 0;
     const char *stop = "halted";
-    bool hit_max_cycles = false;
     bool trapped = false;
 
     for (;;) {
@@ -373,11 +362,6 @@ int main (int argc, char **argv) {
         }
         if (executed >= opt.steps) {
             stop = "step limit";
-            break;
-        }
-        if (executed >= opt.max_cycles) {
-            stop = "max cycles without halt";
-            hit_max_cycles = true;
             break;
         }
 
@@ -458,7 +442,6 @@ int main (int argc, char **argv) {
     }
 
     if (trapped) return 2;
-    if (hit_max_cycles) return 4;
     if (failed > 0) return 3;
     if (!opt.expects.empty()) std::printf("PASS\n");
     return 0;
