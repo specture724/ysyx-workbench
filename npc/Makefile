@@ -31,14 +31,15 @@ $(SRC_AUTO_BIND): $(NXDC_FILES)
 VSRCS = $(shell find $(abspath ./vsrc) \( -name "*.v" -o -name "*.sv" \) | sort)
 CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -or -name "*.cc" -or -name "*.cpp")
 CSRCS += $(SRC_AUTO_BIND)
-HEADERS = $(wildcard csrc/*.hpp)
+CSRCS += $(abspath emu/src/minirvEMU.cpp)
+HEADERS = $(wildcard csrc/*.hpp) emu/include/minirvEMU.h
 
 # rules for NVBoard
 include $(NVBOARD_HOME)/scripts/nvboard.mk
 
 # rules for verilator
 INCFLAGS = $(addprefix -I, $(INC_PATH))
-CXXFLAGS += $(INCFLAGS) -DTOP_NAME="\"V$(TOPNAME)\""
+CXXFLAGS += $(INCFLAGS) -I$(abspath emu/include) -DTOP_NAME="\"V$(TOPNAME)\""
 
 $(BIN): $(VSRCS) $(CSRCS) $(HEADERS) $(NVBOARD_ARCHIVE)
 	@rm -rf $(OBJ_DIR)
@@ -56,9 +57,12 @@ bin: $(BIN)
 run: bin img
 	@$(BIN) $(ARGS) $(IMG)
 
+diff-test: bin img
+	@$(BIN) --difftest $(ARGS) $(IMG)
+
 clean:
 	rm -rf $(BUILD_DIR)
 
 all: default
 
-.PHONY: default all clean run img bin 
+.PHONY: default all clean run diff-test img bin

@@ -8,11 +8,25 @@
 #include <vector>
 
 constexpr uint32_t GPR_SIZE = 32;   // 32 registers for RV32I
-constexpr uint32_t RAM_SIZE = 4096; // 4 KiB unified memory (code + data), byte addressed
+constexpr uint32_t RAM_SIZE = 4096;
 
 uint32_t PC = 0;                            // byte address
 std::vector<uint32_t> GPR(GPR_SIZE, 0x00);  // x0 is always 0
 std::vector<uint8_t> RAM(RAM_SIZE, 0x00);   // byte addressable, little endian
+uint32_t RAM_BASE = 0;
+
+void ref_configure_ram(uint32_t base, uint32_t size) {
+    if (size == 0 || static_cast<uint64_t>(base) + size > (uint64_t{1} << 32))
+        throw std::runtime_error("Invalid RAM range");
+    RAM_BASE = base;
+    RAM.assign(size, 0);
+}
+
+std::size_t ram_offset(uint32_t addr, uint32_t size) {
+    if (addr < RAM_BASE || static_cast<uint64_t>(addr - RAM_BASE) + size > RAM.size())
+        throw std::runtime_error("Memory address out of range: " + std::to_string(addr));
+    return addr - RAM_BASE;
+}
 
 enum class Instruction : uint8_t {
     // I-type ALU
@@ -75,25 +89,27 @@ Instruction decode (uint32_t instr) {
 // PC is a byte address; code and data live in the same RAM.
 // An instruction is 4 bytes, little endian.
 uint32_t fetch_word (uint32_t addr) {
-    if ((addr % 4) != 0 || addr > RAM_SIZE - 4) {
+    if ((addr % 4) != 0) {
         throw std::runtime_error(
             "Fetch fault at addr=0x" + std::to_string(addr));
     }
-    return  static_cast<uint32_t>(RAM[addr])
-         | (static_cast<uint32_t>(RAM[addr + 1]) << 8)
-         | (static_cast<uint32_t>(RAM[addr + 2]) << 16)
-         | (static_cast<uint32_t>(RAM[addr + 3]) << 24);
+    const std::size_t offset = ram_offset(addr, 4);
+    return  static_cast<uint32_t>(RAM[offset])
+         | (static_cast<uint32_t>(RAM[offset + 1]) << 8)
+         | (static_cast<uint32_t>(RAM[offset + 2]) << 16)
+         | (static_cast<uint32_t>(RAM[offset + 3]) << 24);
 }
 
 void write_word(uint32_t addr, uint32_t word) {
-    if (addr % 4 != 0 || addr > RAM_SIZE - 4) {
+    if (addr % 4 != 0) {
         throw std::runtime_error(
             "Write fault at addr=0x" + std::to_string(addr));
     }
-    RAM[addr]     = static_cast<uint8_t>(word      );
-    RAM[addr + 1] = static_cast<uint8_t>(word >>  8);
-    RAM[addr + 2] = static_cast<uint8_t>(word >> 16);
-    RAM[addr + 3] = static_cast<uint8_t>(word >> 24);
+    const std::size_t offset = ram_offset(addr, 4);
+    RAM[offset]     = static_cast<uint8_t>(word      );
+    RAM[offset + 1] = static_cast<uint8_t>(word >>  8);
+    RAM[offset + 2] = static_cast<uint8_t>(word >> 16);
+    RAM[offset + 3] = static_cast<uint8_t>(word >> 24);
 }
 
 
@@ -151,8 +167,9 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
+            uint32_t value = fetch_word(addr);
             if (rd != 0)
-                GPR[rd] = fetch_word(addr);
+                GPR[rd] = value;
             PC = PC + 4;
             break;
         }
@@ -162,13 +179,9 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
-            if (rd != 0) {
-                if (addr > RAM_SIZE - 1) {
-                    throw std::runtime_error(
-                        "Fetch fault at addr=0x" + std::to_string(addr));
-                }
-                GPR[rd] = static_cast<uint32_t>(RAM[addr]);
-            }
+            uint32_t value = RAM[ram_offset(addr, 1)];
+            if (rd != 0)
+                GPR[rd] = value;
             PC = PC + 4;
             break;
         }
@@ -188,11 +201,7 @@ uint8_t ref_inst_cycle () {
             uint8_t rs2 = (instr >> 20) & 0x1F;
             uint32_t imm = ((static_cast<int32_t>(instr) >> 20) & (~0x1F) ) + ((instr >> 7) & 0x1F);
             uint32_t addr = GPR[rs1] + imm;
-            if (addr > RAM_SIZE - 1) {
-                throw std::runtime_error(
-                    "Write fault at addr=0x" + std::to_string(addr));
-            }
-            RAM[addr] = static_cast<uint8_t>(GPR[rs2]);
+            RAM[ram_offset(addr, 1)] = static_cast<uint8_t>(GPR[rs2]);
             PC = PC + 4;
             break;
         }
@@ -216,16 +225,16 @@ void ref_set_pc (uint32_t pc) { PC = pc; }
 // loader / debug interface
 void ref_load_ram (const uint8_t *data, std::size_t size, uint32_t base) {
     if (size == 0) return;
-    if (base > RAM_SIZE || size > static_cast<std::size_t>(RAM_SIZE - base)) {
+    if (base < RAM_BASE || static_cast<uint64_t>(base - RAM_BASE) + size > RAM.size()) {
         throw std::runtime_error(
             "RAM overflow: " + std::to_string(size) + " bytes at 0x" +
-            std::to_string(base) + ", RAM size is " + std::to_string(RAM_SIZE));
+            std::to_string(base) + ", RAM size is " + std::to_string(RAM.size()));
     }
-    std::copy(data, data + size, RAM.begin() + base);
+    std::copy(data, data + size, RAM.begin() + (base - RAM_BASE));
 }
 
 const uint8_t *ref_get_ram () { return RAM.data(); }
-uint32_t ref_ram_size () { return RAM_SIZE; }
+uint32_t ref_ram_size () { return static_cast<uint32_t>(RAM.size()); }
 
 // difftest interface: expose reference model state
 uint32_t *ref_get_regs () { return GPR.data(); }

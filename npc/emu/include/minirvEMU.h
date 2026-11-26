@@ -12,6 +12,8 @@
 // Reset PC to 0 and clear the general-purpose registers.
 void ref_init ();
 
+void ref_configure_ram (uint32_t base, uint32_t size);
+
 // Execute one instruction. Returns 1 after executing EBREAK (the program
 // asks to stop), 0 otherwise. May throw std::runtime_error on an illegal
 // instruction or an out-of-range / unaligned fetch.

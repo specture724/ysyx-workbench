@@ -15,6 +15,13 @@ make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin
 make run IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin ARGS="--trace --max-cycles 1000000"
 ```
 
+使用 `diff-test` 启用 emu 参考模型，逐条比较 PC、通用寄存器和写入的存储器。
+同样可以通过 `ARGS` 设置指令输出和最大执行周期：
+
+```sh
+make diff-test IMG=../ics2026/am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin
+```
+
 设置 `AM_HOME` 和 `NPC_HOME` 后，也可以在 cpu-tests 目录编译并运行：
 
 ```sh

@@ -6,22 +6,26 @@
 #include "args.hpp"
 
 static void usage(const char *program) {
-    std::printf("Usage: %s [--trace] [--max-cycles N] IMAGE.bin\n", program);
+    std::printf("Usage: %s [--trace] [--difftest] [--max-cycles N] IMAGE.bin\n", program);
 }
 
 Args parse_args(int argc, char *argv[]) {
     Args args;
     const option options[] = {
         {"trace", no_argument, nullptr, 't'},
+        {"difftest", no_argument, nullptr, 'd'},
         {"max-cycles", required_argument, nullptr, 'n'},
         {"help", no_argument, nullptr, 'h'},
         {nullptr, 0, nullptr, 0},
     };
     int opt;
-    while ((opt = getopt_long(argc, argv, "tn:h", options, nullptr)) != -1) {
+    while ((opt = getopt_long(argc, argv, "tdn:h", options, nullptr)) != -1) {
         switch (opt) {
         case 't':
             args.trace = true;
+            break;
+        case 'd':
+            args.difftest = true;
             break;
         case 'n': {
             errno = 0;

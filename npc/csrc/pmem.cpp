@@ -7,6 +7,8 @@
 #include "pmem.hpp"
 
 std::array<uint32_t, PMEM_WORDS> pmem;
+bool pmem_written = false;
+uint32_t pmem_write_addr = 0;
 
 void pmem_init(const char *image_path) {
     std::ifstream image(image_path, std::ios::binary | std::ios::ate);
@@ -48,6 +50,8 @@ extern "C" void pmem_write(int waddr, int wdata, signed char wmask) {
         std::fprintf(stderr, "pmem_write: address 0x%08x out of range\n", addr);
         std::exit(EXIT_FAILURE);
     }
+    pmem_written = true;
+    pmem_write_addr = addr & ~3u;
 
     const uint8_t m = static_cast<uint8_t>(wmask);
     uint32_t mask = 0;

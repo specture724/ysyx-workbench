@@ -9,6 +9,7 @@
 #include "args.hpp"
 #include "consts.hpp"
 #include "pmem.hpp"
+#include "minirvEMU.h"
 
 static Vtop *top = nullptr;
 static bool hit_ebreak = false;
@@ -49,11 +50,63 @@ static void print_state(uint64_t cycle) {
                 static_cast<unsigned>(root->top__DOT__rf_wdata));
 }
 
+static bool difftest_step(uint32_t pc, uint32_t inst) {
+    const bool store = (inst & 0x7f) == 0x23;
+    const uint32_t store_addr = (ref_get_regs()[(inst >> 15) & 31] +
+        static_cast<uint32_t>((static_cast<int32_t>(inst) >> 25) * 32 + ((inst >> 7) & 31))) & ~3u;
+    const bool ref_ebreak = ref_inst_cycle() != 0;
+    bool match = true;
+    if (ref_ebreak != hit_ebreak || ref_get_pc() != top->pc) {
+        std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: NPC pc=0x%08x ebreak=%d, emu pc=0x%08x ebreak=%d\n",
+                     pc, inst, static_cast<uint32_t>(top->pc), hit_ebreak,
+                     ref_get_pc(), ref_ebreak);
+        match = false;
+    }
+    const uint32_t *regs = ref_get_regs();
+    for (int i = 0; i < 32; ++i) {
+        const uint32_t actual = top->rootp->top__DOT__u_rf__DOT__rf[i];
+        if (actual != regs[i]) {
+            std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: x%d NPC=0x%08x emu=0x%08x\n",
+                         pc, inst, i, actual, regs[i]);
+            match = false;
+        }
+    }
+    if (store && (!pmem_written || pmem_write_addr != store_addr)) {
+        std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: NPC write=%d address=0x%08x, emu address=0x%08x\n",
+                     pc, inst, pmem_written, pmem_write_addr, store_addr);
+        match = false;
+    }
+    if (!store && pmem_written) {
+        std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: unexpected NPC write at 0x%08x\n",
+                     pc, inst, pmem_write_addr);
+        match = false;
+    }
+    if (store) {
+        const uint32_t offset = store_addr - RESET_PC;
+        const uint8_t *memory = ref_get_ram();
+        for (uint32_t i = 0; i < 4; ++i) {
+            const uint8_t actual = (pmem[offset / 4] >> (i * 8)) & 0xff;
+            if (actual != memory[offset + i]) {
+                std::fprintf(stderr, "difftest pc=0x%08x inst=0x%08x: memory[0x%08x] NPC=0x%02x emu=0x%02x\n",
+                             pc, inst, store_addr + i, actual, memory[offset + i]);
+                match = false;
+            }
+        }
+    }
+    return match;
+}
+
 int main(int argc, char *argv[]) {
     const Args args = parse_args(argc, argv);
 
     Verilated::commandArgs(argc, argv);
     pmem_init(args.image_path);
+    if (args.difftest) {
+        ref_configure_ram(RESET_PC, sizeof(pmem));
+        ref_init();
+        ref_load_ram(reinterpret_cast<const uint8_t *>(pmem.data()), sizeof(pmem), RESET_PC);
+        ref_set_pc(RESET_PC);
+    }
     top = new Vtop;
     dut_reset(5);
 
@@ -66,6 +119,8 @@ int main(int argc, char *argv[]) {
             valid = false;
             break;
         }
+        const uint32_t pc = top->pc;
+        pmem_written = false;
         top->clk = 0;
         top->inst = pmem_read(top->pc);
         top->eval();
@@ -73,12 +128,16 @@ int main(int argc, char *argv[]) {
             print_state(cycle);
         dut_single_cycle();
         ++cycle;
+        if (args.difftest && !difftest_step(pc, top->inst)) {
+            valid = false;
+            break;
+        }
     }
 
     const uint32_t pc = top->pc;
     const uint32_t code = top->rootp->top__DOT__u_rf__DOT__rf[10];
     const bool ok = valid && hit_ebreak && code == 0;
-    if (hit_ebreak) {
+    if (valid && hit_ebreak) {
         std::string status = !code ? "HIT GOOD TRAP" : "HIT BAD TRAP";
         std::printf("%s: pc=0x%08x, a0=0x%08x, cycles=%" PRIu64 "\n",
                     status.c_str(), pc, code, cycle);

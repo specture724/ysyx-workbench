@@ -158,6 +158,5 @@ npc/build/emu --bin program.bin --trace --trace-from 5
   同时更新 `src/emu_main.cpp` 的 `disasm()` 让 trace 可读。
 - **加内存/load-store**：`src/loader.cpp` 已经只依赖 `ref_load_ram()` 这个字节接口，
   以后换成按段加载或加 data 段不用改 CLI。
-- **接 difftest**：在 `main.cpp` 里 `#include "minirvEMU.h"`（把 `npc/emu/include`
-  加进 include path），就能直接 `ref_load_ram(...)` 装载同一份镜像，用
-  `ref_set_pc(entry)` 设入口；trace/断言逻辑留在本目录，不污染模型。
+- **difftest**：NPC 使用 `ref_configure_ram()` 配置存储器范围，加载相同镜像，
+  并在每条指令执行后比较状态。启用方式参见 `npc/README.md`。
