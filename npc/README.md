@@ -29,6 +29,14 @@ DiffTest 会将 NPC 从 UART 状态寄存器 `0x10000004` 读到的数值传入�
 make check-uart
 ```
 
+NPC 使用宿主机的单调时钟计时，单位为微秒。AM 通过 MMIO 读取时钟：
+`0x20000000` 返回低 32 位，`0x20000004` 返回高 32 位。
+DiffTest 会同步每次读取的地址和数值。运行时钟读取测试：
+
+```sh
+make check-timer
+```
+
 设置 `AM_HOME` 和 `NPC_HOME` 后，也可以在 cpu-tests 目录编译并运行：
 
 ```sh

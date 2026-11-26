@@ -72,9 +72,21 @@ $(BUILD_DIR)/uart_status.bin: $(BUILD_DIR)/uart_status.elf
 check-uart: $(BIN) $(BUILD_DIR)/uart_status.bin
 	$(BIN) --difftest $(BUILD_DIR)/uart_status.bin
 
+$(BUILD_DIR)/timer.o: tests/timer.S
+	riscv64-linux-gnu-gcc -march=rv32i -mabi=ilp32 -c $< -o $@
+
+$(BUILD_DIR)/timer.elf: $(BUILD_DIR)/timer.o
+	riscv64-linux-gnu-ld -melf32lriscv --no-relax -Ttext=0x80000000 -e _start -o $@ $<
+
+$(BUILD_DIR)/timer.bin: $(BUILD_DIR)/timer.elf
+	riscv64-linux-gnu-objcopy -O binary $< $@
+
+check-timer: $(BIN) $(BUILD_DIR)/timer.bin
+	$(BIN) --difftest $(BUILD_DIR)/timer.bin
+
 clean:
 	rm -rf $(BUILD_DIR)
 
 all: default
 
-.PHONY: default all clean run diff-test img bin check-uart
+.PHONY: default all clean run diff-test img bin check-uart check-timer

@@ -10,6 +10,7 @@
 #include "consts.hpp"
 #include "pmem.hpp"
 #include "minirvEMU.h"
+#include "clk.hpp"
 
 static Vtop *top = nullptr;
 static bool hit_ebreak = false;
@@ -59,12 +60,12 @@ static bool difftest_step(uint32_t pc, uint32_t inst) {
     if ((inst & 0x7f) == 0x03 && (funct3 == 2 || funct3 == 4)) {
         const uint32_t load_addr = ref_get_regs()[(inst >> 15) & 31] +
             static_cast<uint32_t>(static_cast<int32_t>(inst) >> 20);
-        if (load_addr == 0x10000004) {
-            if (!uart_status_read) {
-                std::fprintf(stderr, "difftest pc=0x%08x: missing NPC UART status read\n", pc);
+        if (load_addr == 0x10000004 || load_addr == 0x20000000 || load_addr == 0x20000004) {
+            if (!pmem_mmio_read || pmem_mmio_addr != load_addr) {
+                std::fprintf(stderr, "difftest pc=0x%08x: missing NPC MMIO read at 0x%08x\n", pc, load_addr);
                 return false;
             }
-            ref_set_uart_status(uart_status_value);
+            ref_set_mmio_read(load_addr, pmem_mmio_value);
         }
     }
     const bool ref_ebreak = ref_inst_cycle() != 0;
@@ -122,6 +123,7 @@ int main(int argc, char *argv[]) {
     }
     top = new Vtop;
     dut_reset(5);
+    init_clk();
 
     bool valid = true;
     uint64_t cycle = 0;
@@ -134,7 +136,7 @@ int main(int argc, char *argv[]) {
         }
         const uint32_t pc = top->pc;
         pmem_written = false;
-        uart_status_read = false;
+        pmem_mmio_read = false;
         top->clk = 0;
         top->inst = pmem_read(top->pc);
         top->eval();

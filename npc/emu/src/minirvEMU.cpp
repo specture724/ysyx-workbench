@@ -15,19 +15,27 @@ uint32_t PC = 0;                            // byte address
 std::vector<uint32_t> GPR(GPR_SIZE, 0x00);  // x0 is always 0
 std::vector<uint8_t> RAM(RAM_SIZE, 0x00);   // byte addressable, little endian
 uint32_t RAM_BASE = 0;
-static std::optional<uint32_t> uart_status;
+struct MmioRead {
+    uint32_t addr;
+    uint32_t value;
+};
+static std::optional<MmioRead> mmio_read;
 
-void ref_set_uart_status(uint32_t value) {
-    if (uart_status.has_value())
-        throw std::logic_error("UART status has not been consumed");
-    uart_status = value;
+void ref_set_mmio_read(uint32_t addr, uint32_t value) {
+    if (mmio_read.has_value())
+        throw std::logic_error("MMIO read has not been consumed");
+    mmio_read = MmioRead{addr, value};
 }
 
-static uint32_t read_uart_status() {
-    if (!uart_status.has_value())
-        throw std::runtime_error("UART status has not been synchronized");
-    const uint32_t value = *uart_status;
-    uart_status.reset();
+static bool is_mmio_read(uint32_t addr) {
+    return addr == 0x10000004 || addr == 0x20000000 || addr == 0x20000004;
+}
+
+static uint32_t read_mmio(uint32_t addr) {
+    if (!mmio_read.has_value() || mmio_read->addr != addr)
+        throw std::runtime_error("MMIO read has not been synchronized: " + std::to_string(addr));
+    const uint32_t value = mmio_read->value;
+    mmio_read.reset();
     return value;
 }
 
@@ -183,7 +191,7 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
-            uint32_t value = addr == 0x10000004 ? read_uart_status() : fetch_word(addr);
+            uint32_t value = is_mmio_read(addr) ? read_mmio(addr) : fetch_word(addr);
             if (rd != 0)
                 GPR[rd] = value;
             PC = PC + 4;
@@ -195,7 +203,7 @@ uint8_t ref_inst_cycle () {
             uint8_t rd = (instr >> 7) & 0x1F;
             uint32_t imm = static_cast<int32_t>(instr) >> 20;
             uint32_t addr = GPR[rs1] + imm;
-            uint32_t value = addr == 0x10000004 ? (read_uart_status() & 0xffu) : RAM[ram_offset(addr, 1)];
+            uint32_t value = is_mmio_read(addr) ? (read_mmio(addr) & 0xffu) : RAM[ram_offset(addr, 1)];
             if (rd != 0)
                 GPR[rd] = value;
             PC = PC + 4;
@@ -235,7 +243,7 @@ uint8_t ref_inst_cycle () {
 void ref_init () {
     PC = 0;
     GPR.assign(GPR_SIZE, 0);
-    uart_status.reset();
+    mmio_read.reset();
 }
 
 void ref_set_pc (uint32_t pc) { PC = pc; }

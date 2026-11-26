@@ -30,6 +30,6 @@ uint32_t       ref_ram_size ();
 uint32_t *ref_get_regs ();
 uint32_t  ref_get_pc ();
 
-void ref_set_uart_status(uint32_t value);
+void ref_set_mmio_read(uint32_t addr, uint32_t value);
 
 #endif // MINIRV_EMU_H

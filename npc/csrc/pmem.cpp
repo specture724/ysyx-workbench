@@ -5,12 +5,21 @@
 
 #include "consts.hpp"
 #include "pmem.hpp"
+#include "clk.hpp"
 
 std::array<uint32_t, PMEM_WORDS> pmem;
 bool pmem_written = false;
 uint32_t pmem_write_addr = 0;
-bool uart_status_read = false;
-uint32_t uart_status_value = 0;
+bool pmem_mmio_read = false;
+uint32_t pmem_mmio_addr = 0;
+uint32_t pmem_mmio_value = 0;
+
+static int record_mmio_read(uint32_t addr, uint32_t value) {
+    pmem_mmio_read = true;
+    pmem_mmio_addr = addr;
+    pmem_mmio_value = value;
+    return static_cast<int>(value);
+}
 
 void pmem_init(const char *image_path) {
     std::ifstream image(image_path, std::ios::binary | std::ios::ate);
@@ -38,9 +47,13 @@ void pmem_init(const char *image_path) {
 extern "C" int pmem_read(int raddr) {
     const uint32_t addr = static_cast<uint32_t>(raddr);
     if (addr == 0x10000004) {
-        uart_status_value = (rand() & 0x7) == 0 ? 1 : 0;
-        uart_status_read = true;
-        return static_cast<int>(uart_status_value);
+        return record_mmio_read(addr, (rand() & 0x7) == 0 ? 1 : 0);
+    }
+    if (addr == 0x20000000) {
+        return record_mmio_read(addr, static_cast<uint32_t>(get_time()));
+    }
+    if (addr == 0x20000004) {
+        return record_mmio_read(addr, static_cast<uint32_t>(get_time() >> 32));
     }
     const uint32_t index = (addr - RESET_PC) >> 2;
     if (index >= PMEM_WORDS) {
