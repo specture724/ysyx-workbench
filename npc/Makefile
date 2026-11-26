@@ -84,9 +84,21 @@ $(BUILD_DIR)/timer.bin: $(BUILD_DIR)/timer.elf
 check-timer: $(BIN) $(BUILD_DIR)/timer.bin
 	$(BIN) --difftest $(BUILD_DIR)/timer.bin
 
+$(BUILD_DIR)/ifu.o: tests/ifu.S
+	riscv64-linux-gnu-gcc -march=rv32i -mabi=ilp32 -c $< -o $@
+
+$(BUILD_DIR)/ifu.elf: $(BUILD_DIR)/ifu.o
+	riscv64-linux-gnu-ld -melf32lriscv --no-relax -Ttext=0x80000000 -e _start -o $@ $<
+
+$(BUILD_DIR)/ifu.bin: $(BUILD_DIR)/ifu.elf
+	riscv64-linux-gnu-objcopy -O binary $< $@
+
+check-ifu: $(BIN) $(BUILD_DIR)/ifu.bin
+	$(BIN) --difftest $(BUILD_DIR)/ifu.bin
+
 clean:
 	rm -rf $(BUILD_DIR)
 
 all: default
 
-.PHONY: default all clean run diff-test img bin check-uart check-timer
+.PHONY: default all clean run diff-test img bin check-uart check-timer check-ifu

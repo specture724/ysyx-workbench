@@ -7,7 +7,7 @@ module top
     input  logic             clk,
     input  logic             rst,
     output logic [XLEN-1:0]  pc,
-    input  logic [XLEN-1:0]  inst
+    output logic [XLEN-1:0]  inst
 );
     logic [XLEN-1:0] pc_reg;
     logic [XLEN-1:0] pc_next;
@@ -28,16 +28,16 @@ module top
     end
 
     logic [XLEN-1:0] inst_if;
-    logic [XLEN-1:0] imem_addr;
 
     ifu u_ifu (
+        .clk        (clk),
+        .rst        (rst),
         .pc         (pc_reg),
-        .imem_rdata (inst),
-        .inst       (inst_if),
-        .imem_addr  (imem_addr)
+        .inst       (inst_if)
     );
 
-    assign pc = imem_addr;
+    assign pc = pc_reg;
+    assign inst = inst_if;
 
     idu u_idu (
         .instr   (inst_if),

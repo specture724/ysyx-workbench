@@ -33,7 +33,6 @@ static void dut_single_cycle() {
 }
 
 static void dut_reset(int cycles) {
-    top->inst = NOP;
     top->rst = 1;
     for (int i = 0; i < cycles; i++)
         dut_single_cycle();
@@ -138,13 +137,13 @@ int main(int argc, char *argv[]) {
         pmem_written = false;
         pmem_mmio_read = false;
         top->clk = 0;
-        top->inst = pmem_read(top->pc);
         top->eval();
+        const uint32_t inst = top->inst;
         if (args.trace)
             print_state(cycle);
         dut_single_cycle();
         ++cycle;
-        if (args.difftest && !difftest_step(pc, top->inst)) {
+        if (args.difftest && !difftest_step(pc, inst)) {
             valid = false;
             break;
         }
