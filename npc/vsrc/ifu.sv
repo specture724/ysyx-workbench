@@ -4,20 +4,25 @@ module ifu
     input  logic           clk,
     input  logic           rst,
     input  logic [XLEN-1:0] pc,
-    output logic [XLEN-1:0] inst
+    output logic [XLEN-1:0] inst,
+    output logic           inst_valid,
+    SimpleBus.master       bus
 );
-    logic [XLEN-1:0] imem_rdata;
+    typedef enum logic { IDLE, WAIT_DATA } state_t;
+    state_t state;
 
-    pmem u_imem (
-        .clk   (clk),
-        .wmask (8'h00),
-        .ren   (!rst),
-        .wen   (1'b0),
-        .raddr (pc),
-        .waddr ('0),
-        .wdata ('0),
-        .rdata (imem_rdata)
-    );
+    assign bus.raddr = pc;
+    assign inst = bus.rdata;
+    assign inst_valid = !rst && state == WAIT_DATA;
 
-    assign inst = rst ? 32'h00000013 : imem_rdata;
+    always_ff @(posedge clk) begin
+        if (rst)
+            state <= IDLE;
+        else begin
+            case (state)
+                IDLE:      state <= WAIT_DATA;
+                WAIT_DATA: state <= IDLE;
+            endcase
+        end
+    end
 endmodule

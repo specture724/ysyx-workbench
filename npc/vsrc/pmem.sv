@@ -1,7 +1,3 @@
-import "DPI-C" function int pmem_read(input int addr);
-import "DPI-C" function void pmem_write(
-  input int waddr, input int wdata, input byte wmask
-);
 
 module pmem 
     import pkg::*;
@@ -15,6 +11,11 @@ module pmem
     input logic [XLEN-1:0]  wdata,
     output logic [XLEN-1:0] rdata
 );
+    import "DPI-C" function int pmem_read(input int addr);
+    import "DPI-C" function void pmem_write(
+    input int waddr, input int wdata, input byte wmask
+    );
+
     always_latch begin
         if (!clk) begin
             if (ren)

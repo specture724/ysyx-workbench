@@ -1,39 +1,48 @@
-import "DPI-C" function void ebreak_handler();
-import "DPI-C" function void invalid_instruction_handler(input int pc, input int inst);
-
 module top
     import pkg::*;
 (
     input  logic             clk,
     input  logic             rst,
     output logic [XLEN-1:0]  pc,
-    output logic [XLEN-1:0]  inst
+    output logic [XLEN-1:0]  inst,
+    output logic             inst_valid
 );
+    import "DPI-C" function void ebreak_handler();
+    import "DPI-C" function void invalid_instruction_handler(input int pc, input int inst);
+
     logic [XLEN-1:0] pc_reg;
     logic [XLEN-1:0] pc_next;
     pkg::decode_t    dec;
 
     always_ff @(posedge clk) begin
         if (rst)                pc_reg <= RESET_PC;
-        else if (!dec.ebreak)   pc_reg <= pc_next;
+        else if (inst_valid && !dec.ebreak) pc_reg <= pc_next;
     end
 
-    always_ff @(posedge clk) begin : ebreak
-        if (!rst && !dec.valid && !dec.ebreak)
+    always_ff @(posedge clk) begin : ebreak_and_invalid_handler
+        if (!rst && inst_valid && !dec.valid && !dec.ebreak)
             invalid_instruction_handler(pc_reg, inst);
-        if (!rst && dec.ebreak) begin
+        if (!rst && inst_valid && dec.ebreak) begin
             ebreak_handler();
             $finish;
         end
     end
 
     logic [XLEN-1:0] inst_if;
+    SimpleBus imem_bus(clk);
 
     ifu u_ifu (
         .clk        (clk),
         .rst        (rst),
         .pc         (pc_reg),
-        .inst       (inst_if)
+        .inst       (inst_if),
+        .inst_valid (inst_valid),
+        .bus        (imem_bus.master)
+    );
+
+    simple_bus_mem u_imem (
+        .rst (rst),
+        .bus (imem_bus.slave)
     );
 
     assign pc = pc_reg;
@@ -55,7 +64,7 @@ module top
         .rst    (rst),
         .wdata  (rf_wdata),
         .waddr  (rf_waddr),
-        .wen    (rf_wen),
+        .wen    (rf_wen && inst_valid),
         .raddr1 (dec.rs1_addr),
         .raddr2 (dec.rs2_addr),
         .rdata1 (rs1_data),
@@ -126,8 +135,8 @@ module top
     pmem u_pmem(
         .clk(clk),
         .wmask(wmask),
-        .ren(dec.mem_re),
-        .wen(dec.mem_we),
+        .ren(!rst && inst_valid && dec.mem_re),
+        .wen(!rst && inst_valid && dec.mem_we),
         .raddr(alu_out),
         .waddr(alu_out),
         .wdata(mem_wdata),

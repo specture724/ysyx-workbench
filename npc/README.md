@@ -1,7 +1,12 @@
 # NPC
 
 NPC 从 `0x80000000` 加载原始 `.bin` 程序，提供 128 MiB 存储器。
-IFU 按照 PC 通过 `pmem` 读取指令，取指与数据访问共用该存储器。
+SimpleBus 使用 SystemVerilog `interface` 定义 `raddr` 和 `rdata` 信号。
+IFU 通过 `master` 端口发送取指地址，内存通过 `slave` 端口在下个周期返回指令。
+每个上升沿采样一次地址，返回数据保持一个周期。取指与数据访问共用该存储器。
+IFU 在 `IDLE` 和 `WAIT_DATA` 两个状态间交替：`IDLE` 发送当前 PC，保持处理器状态；
+`WAIT_DATA` 将返回数据作为有效指令执行，并在周期结束时更新 PC、寄存器和数据内存。
+每条指令占用两个周期，DiffTest 仅在指令执行完成后检查状态。
 程序通过 `ebreak` 结束执行，`a0` 为零表示成功，其他数值表示失败。
 
 在 NPC 目录执行：

@@ -139,11 +139,12 @@ int main(int argc, char *argv[]) {
         top->clk = 0;
         top->eval();
         const uint32_t inst = top->inst;
-        if (args.trace)
+        const bool inst_valid = top->inst_valid;
+        if (args.trace && inst_valid)
             print_state(cycle);
         dut_single_cycle();
         ++cycle;
-        if (args.difftest && !difftest_step(pc, inst)) {
+        if (args.difftest && inst_valid && !difftest_step(pc, inst)) {
             valid = false;
             break;
         }
